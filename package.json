@@ -1,0 +1,16 @@
+{
+  "name": "codezero-qa-suite",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "QA Test Suite, Workbook Generator, and Interactive QA Workbench for Frigga CodeZero (frigga.code0 v2.3.4)",
+  "scripts": {
+    "generate:xlsx": "node scripts/generate-workbook.mjs",
+    "dev": "npm --prefix web run dev",
+    "build": "npm --prefix web run build",
+    "install:all": "npm install && npm --prefix web install"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0"
+  }
+}
