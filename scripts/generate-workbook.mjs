@@ -174,8 +174,12 @@ async function generateWorkbook() {
     },
   ]);
 
-  await workbook.xlsx.writeFile(path.join(sheetsDir, 'CodeZero_QA_Test_Suite.xlsx'));
-  console.log('Generated sheets/CodeZero_QA_Test_Suite.xlsx and sheets/test-cases.csv');
+  const outPath = path.join(sheetsDir, 'CodeZero_QA_Test_Suite.xlsx');
+  await workbook.xlsx.writeFile(outPath);
+  const publicDir = path.join(rootDir, 'web', 'public');
+  fs.mkdirSync(publicDir, { recursive: true });
+  fs.copyFileSync(outPath, path.join(publicDir, 'CodeZero_QA_Test_Suite.xlsx'));
+  console.log('Generated sheets/CodeZero_QA_Test_Suite.xlsx, web/public/CodeZero_QA_Test_Suite.xlsx, and sheets/test-cases.csv');
 }
 
 writeCsvExport();

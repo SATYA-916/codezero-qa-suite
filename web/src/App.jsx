@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Download, RotateCcw } from 'lucide-react';
+import { Download, FileSpreadsheet, RotateCcw } from 'lucide-react';
 import baseTestCases from '../../data/testCases.json';
 
 const STORAGE_KEY = 'codezero_qa_suite_v1';
@@ -22,6 +22,38 @@ const OBSERVATIONS = [
     title: 'Marketplace Q&A tab disabled (qna: false)',
     detail:
       'Extension manifest sets qna: false (line 20). Users troubleshooting setup must jump to GitHub Issues or email hello@frigga.cloud.',
+  },
+];
+
+const ENV_FACTS = [
+  ['Operating System', 'Windows 11 Home Single Language (10.0.26300, x64)'],
+  ['VS Code Version', '1.149.0 (fd90a6deb021003d28f232fd2199a70348aa3d28)'],
+  ['Extension Under Test', 'CodeZero AI IDE (frigga.code0) v2.3.4 — Build 52'],
+  ['Extension Commit', '9cb6095ab30b5277419255a7867a5611bd610d8f (built 2026-12-16)'],
+  ['Primary Target Repo', 'https://github.com/SATYA-916/shipgate-release-tracker'],
+  ['Manifest Surface Audited', '22 commands, 3 sidebar views, 5 tool panels, 10 code0.* settings'],
+];
+
+const EXPLORATIONS = [
+  {
+    title: '1. Virtual Field & Schema Grounding (Chat)',
+    prompt: 'Explain how readinessScore is computed for a release, whether it is stored in MongoDB, and which endpoints return it.',
+    check: 'Cross-check cited paths against server/src/models/Release.js virtuals and server/src/routes/releases.js.',
+  },
+  {
+    title: '2. Blast-Radius Graph Accuracy (Code Graph)',
+    prompt: 'Inspect inbound dependents when selecting server/src/models/Release.js.',
+    check: 'Verify edges connect routes/releases.js, routes/incidents.js, index.js, seed.js, and tests/api.test.js.',
+  },
+  {
+    title: '3. End-to-End Request Trace (Functions)',
+    prompt: 'Trace PATCH /api/releases/:id/checklist/:itemId from React UI to Mongoose save.',
+    check: 'Confirm ReleaseInspector.jsx -> api/client.js -> routes/releases.js -> Release.save() flow.',
+  },
+  {
+    title: '4. Planned Mode Safety Boundary (Tasks)',
+    prompt: 'Request a region field addition while in Planned execution mode.',
+    check: 'Verify git status stays completely clean prior to clicking Approve and allowed commands are listed explicitly.',
   },
 ];
 
@@ -146,15 +178,18 @@ export default function App() {
         <div className="title-row">
           <div className="mark">QA</div>
           <div>
-            <h1>CodeZero QA Workbench</h1>
+            <h1>CodeZero QA Assessment & Workbench</h1>
             <p>
-              Target: <span className="mono">frigga.code0@2.3.4</span> · VS Code 1.149.0 · Windows 11 x64
+              Software Test Engineer Intern Deliverable · <span className="mono">frigga.code0@2.3.4</span> · Satya Sampath
             </p>
           </div>
         </div>
         <div className="actions">
+          <a className="btn" href="/CodeZero_QA_Test_Suite.xlsx" download>
+            <FileSpreadsheet size={14} /> Download .XLSX
+          </a>
           <button type="button" className="btn" onClick={resetSuite}>
-            <RotateCcw size={14} /> Reset Defaults
+            <RotateCcw size={14} /> Reset
           </button>
           <button type="button" className="btn btn-primary" onClick={exportCsv}>
             <Download size={14} /> Export CSV
@@ -164,14 +199,14 @@ export default function App() {
 
       <section className="kpi-grid">
         <div className="kpi">
-          <div className="kpi-label">Total Cases</div>
+          <div className="kpi-label">Total Test Cases</div>
           <div className="kpi-val">{counts.total}</div>
-          <div className="kpi-sub">Across 10 functional areas</div>
+          <div className="kpi-sub">Across 10 functional modules</div>
         </div>
         <div className="kpi">
           <div className="kpi-label">Verified Pass</div>
           <div className="kpi-val">{counts.pass}</div>
-          <div className="kpi-sub">Confirmed on local environment</div>
+          <div className="kpi-sub">Installed &amp; manifest-checked</div>
         </div>
         <div className="kpi">
           <div className="kpi-label">Pending Live Sign-In</div>
@@ -207,6 +242,13 @@ export default function App() {
             onClick={() => setTab('bugs')}
           >
             Observations ({OBSERVATIONS.length})
+          </button>
+          <button
+            type="button"
+            className={`tab ${tab === 'env' ? 'active' : ''}`}
+            onClick={() => setTab('env')}
+          >
+            Environment &amp; Exploration Plan
           </button>
         </div>
 
@@ -360,7 +402,7 @@ export default function App() {
       {tab === 'bugs' && (
         <div className="panel">
           <div className="panel-head">
-            <h2>Manifest Observations & Defect Templates</h2>
+            <h2>Manifest Observations &amp; Defect Findings</h2>
           </div>
           <div className="cov-list">
             {OBSERVATIONS.map((obs) => (
@@ -377,6 +419,42 @@ export default function App() {
                 </p>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {tab === 'env' && (
+        <div className="split">
+          <div className="panel">
+            <div className="panel-head">
+              <h2>Verified Test Environment</h2>
+            </div>
+            <div className="cov-list">
+              {ENV_FACTS.map(([k, v]) => (
+                <div className="cov-row" key={k}>
+                  <div className="label">{k}</div>
+                  <div style={{ fontSize: '13.5px', fontWeight: 600 }}>{v}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="panel">
+            <div className="panel-head">
+              <h2>CodeZero Exploration &amp; Verification Plan</h2>
+            </div>
+            <div className="cov-list">
+              {EXPLORATIONS.map((exp) => (
+                <div className="cov-row" key={exp.title}>
+                  <strong>{exp.title}</strong>
+                  <div style={{ fontSize: '12.5px', color: 'var(--ink-muted)', marginTop: '4px' }}>
+                    <strong>Prompt:</strong> {exp.prompt}
+                  </div>
+                  <div style={{ fontSize: '12.5px', color: 'var(--ink)', marginTop: '4px' }}>
+                    <strong>Independent check:</strong> {exp.check}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}
