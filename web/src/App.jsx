@@ -220,6 +220,27 @@ export default function App() {
     localStorage.removeItem(BUG_STORAGE_KEY);
   }
 
+  function exportMarkdownReport() {
+    const lines = [
+      `# CodeZero QA Execution Report (frigga.code0@2.3.4)`,
+      `- Total Cases: ${counts.total} (P0: ${counts.p0}, P1: ${counts.p1}, P2: ${counts.p2})`,
+      `- Verified Pass: ${counts.pass} | Pending Live Sign-In: ${counts.pending} | Fail: ${counts.fail} | Blocked: ${counts.blocked}`,
+      ``,
+      `## Module Breakdown`,
+      ...coverage.map((m) => `- **${m.name}:** ${m.passed}/${m.total} passed (${m.p0} P0)`),
+      ``,
+      `## Logged Observations & Defects`,
+      ...bugs.map((b) => `- **${b.id} (${b.priority} · ${b.severity}):** ${b.title} — ${b.detail}`),
+    ];
+    const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'codezero-qa-executive-report.md';
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
   function exportCsv() {
     const headers = [
       'ID',
@@ -268,6 +289,9 @@ export default function App() {
             <a className="btn btn-nav" href="/CodeZero_QA_Test_Suite.xlsx" download>
               <FileSpreadsheet size={14} /> Download .XLSX
             </a>
+            <button type="button" className="btn btn-nav" onClick={exportMarkdownReport}>
+              <Download size={14} /> Report .MD
+            </button>
             <button type="button" className="btn btn-nav" onClick={resetSuite}>
               <RotateCcw size={14} /> Reset
             </button>
