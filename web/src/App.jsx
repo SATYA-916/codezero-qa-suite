@@ -109,6 +109,22 @@ export default function App() {
   const [statusFilter, setStatusFilter] = useState('All');
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState(baseTestCases[0]?.id || 'TC-001');
+  const [auditReport, setAuditReport] = useState(null);
+
+  function runSuiteAudit() {
+    const p0Count = cases.filter((c) => c.priority === 'P0').length;
+    const mappedCommands = AUDITED_COMMANDS.filter((cmd) =>
+      cases.some((c) => c.command === cmd)
+    ).length;
+    const withPreconditions = cases.filter((c) => c.preconditions && c.steps && c.expectedResult).length;
+    setAuditReport({
+      p0Count,
+      mappedCommands,
+      totalCommands: AUDITED_COMMANDS.length,
+      completenessPct: Math.round((withPreconditions / cases.length) * 100),
+      checkedAt: new Date().toLocaleTimeString(),
+    });
+  }
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(cases));
@@ -246,6 +262,9 @@ export default function App() {
             </div>
           </div>
           <div className="actions">
+            <button type="button" className="btn btn-nav" onClick={runSuiteAudit}>
+              <ClipboardCheck size={14} /> Audit Suite Coverage
+            </button>
             <a className="btn btn-nav" href="/CodeZero_QA_Test_Suite.xlsx" download>
               <FileSpreadsheet size={14} /> Download .XLSX
             </a>
@@ -260,6 +279,18 @@ export default function App() {
       </header>
 
       <div className="shell">
+        {auditReport && (
+          <div className="cov-row" style={{ marginBottom: '16px', background: '#ecfdf5', borderColor: '#a7f3d0' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+              <strong>
+                Suite Quality Audit ({auditReport.checkedAt}): {auditReport.completenessPct}% spec completeness · {auditReport.p0Count} P0 critical paths · {auditReport.mappedCommands}/{auditReport.totalCommands} extension commands mapped
+              </strong>
+              <button type="button" className="btn" style={{ padding: '3px 9px', fontSize: '12px' }} onClick={() => setAuditReport(null)}>
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
         <section className="kpi-grid">
           <div className="kpi">
             <div className="kpi-head">
@@ -628,11 +659,30 @@ export default function App() {
                 </h2>
               </div>
               <div className="cmd-grid">
-                {AUDITED_COMMANDS.map((cmd) => (
-                  <div className="cmd-chip" key={cmd}>
-                    <span className="mono">{cmd}</span>
-                  </div>
-                ))}
+                {AUDITED_COMMANDS.map((cmd) => {
+                  const linked = cases.filter((c) => c.command === cmd);
+                  return (
+                    <button
+                      type="button"
+                      className="cmd-chip"
+                      key={cmd}
+                      style={{ textAlign: 'left', cursor: linked.length ? 'pointer' : 'default' }}
+                      onClick={() => {
+                        if (linked.length) {
+                          setSelectedId(linked[0].id);
+                          setModuleFilter('All');
+                          setStatusFilter('All');
+                          setTab('cases');
+                        }
+                      }}
+                    >
+                      <div className="mono">{cmd}</div>
+                      <div style={{ marginTop: '5px', fontSize: '11.5px', color: 'var(--ink-faint)' }}>
+                        {linked.length ? `Covered by: ${linked.map((l) => l.id).join(', ')} (click to inspect)` : 'Referenced in manifest audit'}
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
