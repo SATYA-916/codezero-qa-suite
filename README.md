@@ -11,24 +11,24 @@ A structured software quality assurance package evaluating **Frigga's CodeZero A
 
 ```mermaid
 flowchart LR
-    D[data/testCases.json: 32 Cases] --> G[scripts/generate-workbook.mjs]
-    D --> W[web/: React QA Telemetry Workbench]
-    G --> X[sheets/CodeZero_QA_Test_Suite.xlsx]
-    G --> C[sheets/test-cases.csv]
-    X --> P[web/public/ Downloadable .XLSX]
-    W --> V[Vercel Live Deployment]
+    D["data/testCases.json (32 Cases)"] --> G["scripts/generate-workbook.mjs"]
+    D --> W["web/: React QA Telemetry Workbench"]
+    G --> X["sheets/CodeZero_QA_Test_Suite.xlsx"]
+    G --> C["sheets/test-cases.csv"]
+    X --> P["web/public/ Downloadable .XLSX"]
+    W --> V["Vercel Live Deployment"]
 ```
 
 ## Test Execution & Defect Triage Workflow
 
 ```mermaid
 flowchart TD
-    S[Install frigga.code0@2.3.4 + Audit package.json] --> A[Static & Environment Checks: TC-001, OBS-001, OBS-002]
-    A --> L[Interactive Frigga OTP Sign-In & OpenRouter Setup]
-    L --> E[Execute TC-002 to TC-032 against ShipGate Repo]
-    E --> R{Matches Source Truth?}
-    R -- Yes --> P[Mark Pass + Attach Screenshot]
-    R -- No --> B[Classify Defect vs UX Suggestion + Export CSV]
+    S["Install frigga.code0@2.3.4 + Audit package.json"] --> A["Static & Environment Checks: TC-001, OBS-001, OBS-002"]
+    A --> L["Interactive Frigga OTP Sign-In & OpenRouter Setup"]
+    L --> E["Execute TC-002 to TC-032 against ShipGate Repo"]
+    E --> R{"Matches Source Truth?"}
+    R -- Yes --> P["Mark Pass + Attach Screenshot"]
+    R -- No --> B["Classify Defect vs UX Suggestion + Export CSV"]
 ```
 
 ---
