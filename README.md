@@ -1,5 +1,8 @@
 # CodeZero QA Suite (`frigga.code0` v2.3.4)
 
+- **Live Interactive QA Workbench (Vercel):** https://codezero-qa-suite-web.vercel.app/
+- **Downloadable Excel Test Suite:** Available directly from the live workbench (`CodeZero_QA_Test_Suite.xlsx`) or in `sheets/CodeZero_QA_Test_Suite.xlsx`
+
 A structured software quality assurance package evaluating **Frigga's CodeZero AI IDE** (`frigga.code0`, v2.3.4, build 52) inside VS Code (`1.149.0`) on Windows 11 (`10.0.26300` x64), paired with an interactive React **QA Workbench** UI and an automated Excel (`.xlsx`) + CSV test suite generator.
 
 ## Repository Contents
