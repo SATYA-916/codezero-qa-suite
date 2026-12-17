@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Download, FileSpreadsheet, RotateCcw } from 'lucide-react';
+import { Bug, CheckCircle2, ClipboardCheck, Download, FileSpreadsheet, Layers, RotateCcw, Terminal } from 'lucide-react';
 import baseTestCases from '../../data/testCases.json';
 
-const STORAGE_KEY = 'codezero_qa_suite_v1';
+const STORAGE_KEY = 'codezero_qa_suite_v2';
+const BUG_STORAGE_KEY = 'codezero_qa_bugs_v1';
 
-const OBSERVATIONS = [
+const INITIAL_OBSERVATIONS = [
   {
     id: 'OBS-001',
     severity: 'Medium',
     priority: 'P1',
     status: 'Needs Live Repro',
     title: 'Windows npm-installed Claude Code / Copilot .cmd wrappers incompatible with SDK launch',
+    steps: '1. Install claude or copilot globally via npm on Windows.\n2. Open CodeZero Chat provider dropdown.\n3. Observe auto-detection vs manual Locate a CLI flow.',
     detail:
       'In frigga.code0-2.3.4/package.json (lines 295-306), code0.providerPaths warns that claude.cmd and copilot.cmd cannot be started by their respective SDKs on Windows and require manual native .exe or npm-loader.js paths.',
   },
@@ -19,10 +21,19 @@ const OBSERVATIONS = [
     severity: 'Low',
     priority: 'P3',
     status: 'Verified in Manifest',
-    title: 'Marketplace Q&A tab disabled (qna: false)',
+    steps: '1. Open VS Code Marketplace listing for frigga.code0.\n2. Inspect package.json line 20.',
     detail:
-      'Extension manifest sets qna: false (line 20). Users troubleshooting setup must jump to GitHub Issues or email hello@frigga.cloud.',
+      'Extension manifest explicitly sets qna: false (line 20). Users troubleshooting setup must navigate to GitHub Issues or email hello@frigga.cloud.',
   },
+];
+
+const AUDITED_COMMANDS = [
+  'code0.signIn', 'code0.signOut', 'code0.openrouter.connect', 'code0.openrouter.pasteKey',
+  'code0.openrouter.status', 'code0.openrouter.disconnect', 'code0.addRepository', 'code0.shareRepositories',
+  'code0.removeRepository', 'code0.reindexRepository', 'code0.indexStatus', 'code0.openRepoGraph',
+  'code0.openGraph', 'code0.toggleInlineBlame', 'code0.checkForUpdates', 'codezero.refreshFiles',
+  'codezero.tool.graph', 'codezero.tool.chat', 'codezero.tool.tracing', 'codezero.tool.tasks',
+  'codezero.tool.codegraph', 'codezero.openChat',
 ];
 
 const ENV_FACTS = [
@@ -75,6 +86,24 @@ export default function App() {
     return baseTestCases;
   });
 
+  const [bugs, setBugs] = useState(() => {
+    try {
+      const saved = localStorage.getItem(BUG_STORAGE_KEY);
+      if (saved) return JSON.parse(saved);
+    } catch {
+      // ignore invalid storage
+    }
+    return INITIAL_OBSERVATIONS;
+  });
+
+  const [bugDraft, setBugDraft] = useState({
+    title: '',
+    severity: 'Medium',
+    priority: 'P1',
+    steps: '',
+    detail: '',
+  });
+
   const [tab, setTab] = useState('cases');
   const [moduleFilter, setModuleFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
@@ -84,6 +113,10 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(cases));
   }, [cases]);
+
+  useEffect(() => {
+    localStorage.setItem(BUG_STORAGE_KEY, JSON.stringify(bugs));
+  }, [bugs]);
 
   const modules = useMemo(
     () => ['All', ...new Set(cases.map((tc) => tc.module))],
@@ -111,12 +144,16 @@ export default function App() {
   );
 
   const counts = useMemo(() => {
-    const summary = { total: cases.length, pass: 0, fail: 0, blocked: 0, pending: 0 };
+    const summary = { total: cases.length, pass: 0, fail: 0, blocked: 0, pending: 0, p0: 0, p1: 0, p2: 0 };
     for (const tc of cases) {
       if (tc.status === 'Pass') summary.pass += 1;
       else if (tc.status === 'Fail') summary.fail += 1;
       else if (tc.status === 'Blocked') summary.blocked += 1;
       else summary.pending += 1;
+
+      if (tc.priority === 'P0') summary.p0 += 1;
+      else if (tc.priority === 'P1') summary.p1 += 1;
+      else summary.p2 += 1;
     }
     return summary;
   }, [cases]);
@@ -131,7 +168,9 @@ export default function App() {
       name,
       total: items.length,
       passed: items.filter((i) => i.status === 'Pass').length,
+      pending: items.filter((i) => i.status === 'Pending Live Run').length,
       p0: items.filter((i) => i.priority === 'P0').length,
+      p1: items.filter((i) => i.priority === 'P1').length,
     }));
   }, [cases]);
 
@@ -139,9 +178,30 @@ export default function App() {
     setCases((prev) => prev.map((tc) => (tc.id === id ? { ...tc, ...patch } : tc)));
   }
 
+  function addBugReport(e) {
+    e.preventDefault();
+    if (!bugDraft.title.trim()) return;
+    const nextId = `BUG-${String(bugs.length + 1).padStart(3, '0')}`;
+    setBugs((prev) => [
+      {
+        id: nextId,
+        severity: bugDraft.severity,
+        priority: bugDraft.priority,
+        status: 'Logged in Session',
+        title: bugDraft.title.trim(),
+        steps: bugDraft.steps.trim() || 'Recorded during live VS Code run.',
+        detail: bugDraft.detail.trim(),
+      },
+      ...prev,
+    ]);
+    setBugDraft({ title: '', severity: 'Medium', priority: 'P1', steps: '', detail: '' });
+  }
+
   function resetSuite() {
     setCases(baseTestCases);
+    setBugs(INITIAL_OBSERVATIONS);
     localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(BUG_STORAGE_KEY);
   }
 
   function exportCsv() {
@@ -173,291 +233,411 @@ export default function App() {
   }
 
   return (
-    <div className="shell">
-      <header className="header">
-        <div className="title-row">
-          <div className="mark">QA</div>
-          <div>
-            <h1>CodeZero QA Assessment & Workbench</h1>
-            <p>
-              Software Test Engineer Intern Deliverable · <span className="mono">frigga.code0@2.3.4</span> · Satya Sampath
-            </p>
+    <>
+      <header className="nav-banner">
+        <div className="nav-inner">
+          <div className="title-row">
+            <div className="mark">QA</div>
+            <div>
+              <h1>CodeZero QA Telemetry &amp; Test Workbench</h1>
+              <p>
+                Software Test Engineer Intern Assessment · Target: <span className="mono" style={{ background: '#1a3328', color: '#a7f3d0', borderColor: '#2b4e3e' }}>frigga.code0@2.3.4</span>
+              </p>
+            </div>
           </div>
-        </div>
-        <div className="actions">
-          <a className="btn" href="/CodeZero_QA_Test_Suite.xlsx" download>
-            <FileSpreadsheet size={14} /> Download .XLSX
-          </a>
-          <button type="button" className="btn" onClick={resetSuite}>
-            <RotateCcw size={14} /> Reset
-          </button>
-          <button type="button" className="btn btn-primary" onClick={exportCsv}>
-            <Download size={14} /> Export CSV
-          </button>
+          <div className="actions">
+            <a className="btn btn-nav" href="/CodeZero_QA_Test_Suite.xlsx" download>
+              <FileSpreadsheet size={14} /> Download .XLSX
+            </a>
+            <button type="button" className="btn btn-nav" onClick={resetSuite}>
+              <RotateCcw size={14} /> Reset
+            </button>
+            <button type="button" className="btn btn-primary" onClick={exportCsv}>
+              <Download size={14} /> Export CSV
+            </button>
+          </div>
         </div>
       </header>
 
-      <section className="kpi-grid">
-        <div className="kpi">
-          <div className="kpi-label">Total Test Cases</div>
-          <div className="kpi-val">{counts.total}</div>
-          <div className="kpi-sub">Across 10 functional modules</div>
-        </div>
-        <div className="kpi">
-          <div className="kpi-label">Verified Pass</div>
-          <div className="kpi-val">{counts.pass}</div>
-          <div className="kpi-sub">Installed &amp; manifest-checked</div>
-        </div>
-        <div className="kpi">
-          <div className="kpi-label">Pending Live Sign-In</div>
-          <div className="kpi-val">{counts.pending}</div>
-          <div className="kpi-sub">Awaiting Frigga OTP / OpenRouter run</div>
-        </div>
-        <div className="kpi">
-          <div className="kpi-label">Fail / Blocked</div>
-          <div className="kpi-val">{counts.fail + counts.blocked}</div>
-          <div className="kpi-sub">{counts.fail} fail · {counts.blocked} blocked</div>
-        </div>
-      </section>
+      <div className="shell">
+        <section className="kpi-grid">
+          <div className="kpi">
+            <div className="kpi-head">
+              <div className="kpi-label">Test Suite Scope</div>
+              <ClipboardCheck size={16} color="#059669" />
+            </div>
+            <div className="kpi-val">{counts.total} Cases</div>
+            <div className="priority-strip" title={`P0: ${counts.p0}, P1: ${counts.p1}, P2: ${counts.p2}`}>
+              <div style={{ width: `${(counts.p0 / counts.total) * 100}%`, background: '#e11d48' }} />
+              <div style={{ width: `${(counts.p1 / counts.total) * 100}%`, background: '#d97706' }} />
+              <div style={{ width: `${(counts.p2 / counts.total) * 100}%`, background: '#64748b' }} />
+            </div>
+            <div className="kpi-sub" style={{ marginTop: '6px' }}>
+              {counts.p0} P0 · {counts.p1} P1 · {counts.p2} P2
+            </div>
+          </div>
+          <div className="kpi">
+            <div className="kpi-head">
+              <div className="kpi-label">Verified Locally</div>
+              <CheckCircle2 size={16} color="#047857" />
+            </div>
+            <div className="kpi-val">{counts.pass}</div>
+            <div className="kpi-sub">Install + manifest audit verified</div>
+          </div>
+          <div className="kpi">
+            <div className="kpi-head">
+              <div className="kpi-label">Pending Live Sign-In</div>
+              <Layers size={16} color="#0369a1" />
+            </div>
+            <div className="kpi-val">{counts.pending}</div>
+            <div className="kpi-sub">Requires interactive Frigga OTP auth</div>
+          </div>
+          <div className="kpi">
+            <div className="kpi-head">
+              <div className="kpi-label">Observations &amp; Bugs</div>
+              <Bug size={16} color="#be123c" />
+            </div>
+            <div className="kpi-val">{bugs.length}</div>
+            <div className="kpi-sub">{counts.fail} failed · {counts.blocked} blocked runs</div>
+          </div>
+        </section>
 
-      <div className="toolbar">
-        <div className="tabs">
-          <button
-            type="button"
-            className={`tab ${tab === 'cases' ? 'active' : ''}`}
-            onClick={() => setTab('cases')}
-          >
-            Test Cases ({cases.length})
-          </button>
-          <button
-            type="button"
-            className={`tab ${tab === 'coverage' ? 'active' : ''}`}
-            onClick={() => setTab('coverage')}
-          >
-            Coverage Matrix
-          </button>
-          <button
-            type="button"
-            className={`tab ${tab === 'bugs' ? 'active' : ''}`}
-            onClick={() => setTab('bugs')}
-          >
-            Observations ({OBSERVATIONS.length})
-          </button>
-          <button
-            type="button"
-            className={`tab ${tab === 'env' ? 'active' : ''}`}
-            onClick={() => setTab('env')}
-          >
-            Environment &amp; Exploration Plan
-          </button>
+        <div className="toolbar">
+          <div className="tabs">
+            <button
+              type="button"
+              className={`tab ${tab === 'cases' ? 'active' : ''}`}
+              onClick={() => setTab('cases')}
+            >
+              Test Cases ({cases.length})
+            </button>
+            <button
+              type="button"
+              className={`tab ${tab === 'coverage' ? 'active' : ''}`}
+              onClick={() => setTab('coverage')}
+            >
+              Coverage Matrix
+            </button>
+            <button
+              type="button"
+              className={`tab ${tab === 'bugs' ? 'active' : ''}`}
+              onClick={() => setTab('bugs')}
+            >
+              Bug Reports ({bugs.length})
+            </button>
+            <button
+              type="button"
+              className={`tab ${tab === 'env' ? 'active' : ''}`}
+              onClick={() => setTab('env')}
+            >
+              Manifest &amp; Exploration
+            </button>
+          </div>
+
+          {tab === 'cases' && (
+            <div className="filters">
+              <input
+                type="search"
+                className="input"
+                placeholder="Search ID, command, scenario..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              <select
+                className="select"
+                value={moduleFilter}
+                onChange={(e) => setModuleFilter(e.target.value)}
+              >
+                {modules.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+              <select
+                className="select"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+              >
+                <option value="All">All statuses</option>
+                <option value="Pass">Pass</option>
+                <option value="Pending Live Run">Pending Live Run</option>
+                <option value="Fail">Fail</option>
+                <option value="Blocked">Blocked</option>
+              </select>
+            </div>
+          )}
         </div>
 
         {tab === 'cases' && (
-          <div className="filters">
-            <input
-              type="search"
-              className="input"
-              placeholder="Search ID, command, scenario..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            <select
-              className="select"
-              value={moduleFilter}
-              onChange={(e) => setModuleFilter(e.target.value)}
-            >
-              {modules.map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
-            <select
-              className="select"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-            >
-              <option value="All">All statuses</option>
-              <option value="Pass">Pass</option>
-              <option value="Pending Live Run">Pending Live Run</option>
-              <option value="Fail">Fail</option>
-              <option value="Blocked">Blocked</option>
-            </select>
+          <div className="split">
+            <div className="panel">
+              <div className="panel-head">
+                <h2>Test Scenarios ({filtered.length})</h2>
+              </div>
+              <div>
+                {filtered.map((tc) => (
+                  <div
+                    key={tc.id}
+                    className={`tc-row ${selected?.id === tc.id ? 'selected' : ''}`}
+                    onClick={() => setSelectedId(tc.id)}
+                  >
+                    <div className="tc-top">
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                        <span className="mono">{tc.id}</span>
+                        <span className={`pill pill-${tc.priority.toLowerCase()}`}>{tc.priority}</span>
+                        <span style={{ fontSize: '12px', color: 'var(--ink-muted)' }}>{tc.module}</span>
+                      </div>
+                      <span className={`pill ${statusClass(tc.status)}`}>{tc.status}</span>
+                    </div>
+                    <div style={{ marginTop: '6px', fontWeight: 600, fontSize: '13.5px' }}>
+                      {tc.scenario}
+                    </div>
+                    <div style={{ marginTop: '4px', fontSize: '12px', color: 'var(--ink-faint)' }}>
+                      Target: <span className="mono">{tc.command}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="panel">
+              <div className="panel-head">
+                <h2>Execution Inspector</h2>
+                {selected && <span className="mono">{selected.id}</span>}
+              </div>
+              {selected ? (
+                <div className="detail">
+                  <div>
+                    <div className="label">Scenario</div>
+                    <div style={{ fontWeight: 700, fontSize: '15px' }}>{selected.scenario}</div>
+                  </div>
+                  <div>
+                    <div className="label">Preconditions</div>
+                    <div className="box">{selected.preconditions}</div>
+                  </div>
+                  <div>
+                    <div className="label">Steps</div>
+                    <div className="box">{selected.steps}</div>
+                  </div>
+                  <div>
+                    <div className="label">Expected Result</div>
+                    <div className="box">{selected.expectedResult}</div>
+                  </div>
+                  <div>
+                    <div className="label">Execution Status (Editable for Live VS Code Run)</div>
+                    <select
+                      className="select"
+                      value={selected.status}
+                      onChange={(e) => updateCase(selected.id, { status: e.target.value })}
+                    >
+                      <option value="Pending Live Run">Pending Live Run</option>
+                      <option value="Pass">Pass</option>
+                      <option value="Fail">Fail</option>
+                      <option value="Blocked">Blocked</option>
+                    </select>
+                  </div>
+                  <div>
+                    <div className="label">Actual Result / Evidence Notes</div>
+                    <textarea
+                      className="textarea"
+                      rows={3}
+                      style={{ width: '100%' }}
+                      value={selected.actualResult}
+                      onChange={(e) => updateCase(selected.id, { actualResult: e.target.value })}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="detail">No test case matches the current filter.</div>
+              )}
+            </div>
           </div>
         )}
-      </div>
 
-      {tab === 'cases' && (
-        <div className="split">
+        {tab === 'coverage' && (
           <div className="panel">
             <div className="panel-head">
-              <h2>Test Scenarios ({filtered.length})</h2>
+              <h2>Module Risk &amp; Coverage Matrix</h2>
             </div>
-            <div>
-              {filtered.map((tc) => (
-                <div
-                  key={tc.id}
-                  className={`tc-row ${selected?.id === tc.id ? 'selected' : ''}`}
-                  onClick={() => setSelectedId(tc.id)}
-                >
-                  <div className="tc-top">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                      <span className="mono">{tc.id}</span>
-                      <span className={`pill pill-${tc.priority.toLowerCase()}`}>{tc.priority}</span>
-                      <span style={{ fontSize: '12px', color: 'var(--ink-muted)' }}>{tc.module}</span>
+            <div className="cov-list">
+              {coverage.map((mod) => {
+                const passPct = mod.total ? (mod.passed / mod.total) * 100 : 0;
+                const pendPct = mod.total ? (mod.pending / mod.total) * 100 : 0;
+                return (
+                  <div className="cov-row" key={mod.name}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                      <strong>{mod.name}</strong>
+                      <span className="mono">
+                        {mod.passed}/{mod.total} passed · {mod.p0} P0 · {mod.p1} P1
+                      </span>
                     </div>
-                    <span className={`pill ${statusClass(tc.status)}`}>{tc.status}</span>
+                    <div className="bar">
+                      <div style={{ width: `${passPct}%`, background: '#059669' }} />
+                      <div style={{ width: `${pendPct}%`, background: '#38bdf8' }} />
+                    </div>
                   </div>
-                  <div style={{ marginTop: '6px', fontWeight: 600, fontSize: '13.5px' }}>
-                    {tc.scenario}
-                  </div>
-                  <div style={{ marginTop: '4px', fontSize: '12px', color: 'var(--ink-faint)' }}>
-                    Target: <span className="mono">{tc.command}</span>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
+        )}
 
-          <div className="panel">
-            <div className="panel-head">
-              <h2>Execution Inspector</h2>
-              {selected && <span className="mono">{selected.id}</span>}
+        {tab === 'bugs' && (
+          <div className="split">
+            <div className="panel">
+              <div className="panel-head">
+                <h2>Logged Findings &amp; Observations ({bugs.length})</h2>
+              </div>
+              <div className="cov-list">
+                {bugs.map((obs) => (
+                  <div className="cov-row" key={obs.id}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                        <span className="mono">{obs.id}</span>
+                        <span className={`pill pill-${obs.priority.toLowerCase()}`}>{obs.priority}</span>
+                        <strong>{obs.title}</strong>
+                      </div>
+                      <span className="mono">{obs.status}</span>
+                    </div>
+                    <p style={{ margin: '8px 0 6px', fontSize: '13px', color: 'var(--ink-muted)' }}>
+                      {obs.detail}
+                    </p>
+                    <div className="box" style={{ fontSize: '12px' }}>{obs.steps}</div>
+                  </div>
+                ))}
+              </div>
             </div>
-            {selected ? (
-              <div className="detail">
+
+            <div className="panel">
+              <div className="panel-head">
+                <h2>Log New Defect (Live QA Session)</h2>
+              </div>
+              <form className="detail" onSubmit={addBugReport}>
                 <div>
-                  <div className="label">Scenario</div>
-                  <div style={{ fontWeight: 700, fontSize: '15px' }}>{selected.scenario}</div>
+                  <div className="label">Bug Title *</div>
+                  <input
+                    className="input"
+                    style={{ width: '100%' }}
+                    required
+                    placeholder="e.g. Graph reset button fails after filtering"
+                    value={bugDraft.title}
+                    onChange={(e) => setBugDraft({ ...bugDraft, title: e.target.value })}
+                  />
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                  <div>
+                    <div className="label">Severity</div>
+                    <select
+                      className="select"
+                      style={{ width: '100%' }}
+                      value={bugDraft.severity}
+                      onChange={(e) => setBugDraft({ ...bugDraft, severity: e.target.value })}
+                    >
+                      <option>Critical</option>
+                      <option>High</option>
+                      <option>Medium</option>
+                      <option>Low</option>
+                    </select>
+                  </div>
+                  <div>
+                    <div className="label">Priority</div>
+                    <select
+                      className="select"
+                      style={{ width: '100%' }}
+                      value={bugDraft.priority}
+                      onChange={(e) => setBugDraft({ ...bugDraft, priority: e.target.value })}
+                    >
+                      <option>P0</option>
+                      <option>P1</option>
+                      <option>P2</option>
+                      <option>P3</option>
+                    </select>
+                  </div>
                 </div>
                 <div>
-                  <div className="label">Preconditions</div>
-                  <div className="box">{selected.preconditions}</div>
-                </div>
-                <div>
-                  <div className="label">Steps</div>
-                  <div className="box">{selected.steps}</div>
-                </div>
-                <div>
-                  <div className="label">Expected Result</div>
-                  <div className="box">{selected.expectedResult}</div>
-                </div>
-                <div>
-                  <div className="label">Execution Status (Editable for Live VS Code Run)</div>
-                  <select
-                    className="select"
-                    value={selected.status}
-                    onChange={(e) => updateCase(selected.id, { status: e.target.value })}
-                  >
-                    <option value="Pending Live Run">Pending Live Run</option>
-                    <option value="Pass">Pass</option>
-                    <option value="Fail">Fail</option>
-                    <option value="Blocked">Blocked</option>
-                  </select>
-                </div>
-                <div>
-                  <div className="label">Actual Result / Evidence Notes</div>
+                  <div className="label">Steps to Reproduce</div>
                   <textarea
                     className="textarea"
                     rows={3}
                     style={{ width: '100%' }}
-                    value={selected.actualResult}
-                    onChange={(e) => updateCase(selected.id, { actualResult: e.target.value })}
+                    placeholder="1. Open CodeZero...&#10;2. Run..."
+                    value={bugDraft.steps}
+                    onChange={(e) => setBugDraft({ ...bugDraft, steps: e.target.value })}
                   />
                 </div>
+                <div>
+                  <div className="label">Expected vs Actual Behavior</div>
+                  <textarea
+                    className="textarea"
+                    rows={3}
+                    style={{ width: '100%' }}
+                    placeholder="Describe observed defect..."
+                    value={bugDraft.detail}
+                    onChange={(e) => setBugDraft({ ...bugDraft, detail: e.target.value })}
+                  />
+                </div>
+                <button type="submit" className="btn btn-primary">
+                  <Bug size={14} /> Append Bug Report
+                </button>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {tab === 'env' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+            <div className="split">
+              <div className="panel">
+                <div className="panel-head">
+                  <h2>Verified Test Environment</h2>
+                </div>
+                <div className="cov-list">
+                  {ENV_FACTS.map(([k, v]) => (
+                    <div className="cov-row" key={k}>
+                      <div className="label">{k}</div>
+                      <div style={{ fontSize: '13.5px', fontWeight: 600 }}>{v}</div>
+                    </div>
+                  ))}
+                </div>
               </div>
-            ) : (
-              <div className="detail">No test case matches the current filter.</div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {tab === 'coverage' && (
-        <div className="panel">
-          <div className="panel-head">
-            <h2>Functional Coverage Breakdown</h2>
-          </div>
-          <div className="cov-list">
-            {coverage.map((mod) => {
-              const pct = mod.total ? Math.round((mod.passed / mod.total) * 100) : 0;
-              return (
-                <div className="cov-row" key={mod.name}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <strong>{mod.name}</strong>
-                    <span className="mono">
-                      {mod.passed}/{mod.total} passed · {mod.p0} P0
-                    </span>
-                  </div>
-                  <div className="bar">
-                    <div className="bar-fill" style={{ width: `${pct}%` }} />
-                  </div>
+              <div className="panel">
+                <div className="panel-head">
+                  <h2>CodeZero Exploration &amp; Verification Plan</h2>
                 </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {tab === 'bugs' && (
-        <div className="panel">
-          <div className="panel-head">
-            <h2>Manifest Observations &amp; Defect Findings</h2>
-          </div>
-          <div className="cov-list">
-            {OBSERVATIONS.map((obs) => (
-              <div className="cov-row" key={obs.id}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span className="mono">{obs.id}</span>
-                    <strong>{obs.title}</strong>
-                  </div>
-                  <span className="mono">{obs.status}</span>
+                <div className="cov-list">
+                  {EXPLORATIONS.map((exp) => (
+                    <div className="cov-row" key={exp.title}>
+                      <strong>{exp.title}</strong>
+                      <div style={{ fontSize: '12.5px', color: 'var(--ink-muted)', marginTop: '4px' }}>
+                        <strong>Prompt:</strong> {exp.prompt}
+                      </div>
+                      <div style={{ fontSize: '12.5px', color: 'var(--ink)', marginTop: '4px' }}>
+                        <strong>Independent check:</strong> {exp.check}
+                      </div>
+                    </div>
+                  ))}
                 </div>
-                <p style={{ margin: '8px 0 0', fontSize: '13px', color: 'var(--ink-muted)' }}>
-                  {obs.detail}
-                </p>
               </div>
-            ))}
-          </div>
-        </div>
-      )}
+            </div>
 
-      {tab === 'env' && (
-        <div className="split">
-          <div className="panel">
-            <div className="panel-head">
-              <h2>Verified Test Environment</h2>
-            </div>
-            <div className="cov-list">
-              {ENV_FACTS.map(([k, v]) => (
-                <div className="cov-row" key={k}>
-                  <div className="label">{k}</div>
-                  <div style={{ fontSize: '13.5px', fontWeight: 600 }}>{v}</div>
-                </div>
-              ))}
+            <div className="panel">
+              <div className="panel-head">
+                <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <Terminal size={16} /> Audited Extension Commands ({AUDITED_COMMANDS.length} from package.json)
+                </h2>
+              </div>
+              <div className="cmd-grid">
+                {AUDITED_COMMANDS.map((cmd) => (
+                  <div className="cmd-chip" key={cmd}>
+                    <span className="mono">{cmd}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
-          <div className="panel">
-            <div className="panel-head">
-              <h2>CodeZero Exploration &amp; Verification Plan</h2>
-            </div>
-            <div className="cov-list">
-              {EXPLORATIONS.map((exp) => (
-                <div className="cov-row" key={exp.title}>
-                  <strong>{exp.title}</strong>
-                  <div style={{ fontSize: '12.5px', color: 'var(--ink-muted)', marginTop: '4px' }}>
-                    <strong>Prompt:</strong> {exp.prompt}
-                  </div>
-                  <div style={{ fontSize: '12.5px', color: 'var(--ink)', marginTop: '4px' }}>
-                    <strong>Independent check:</strong> {exp.check}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+    </>
   );
 }
